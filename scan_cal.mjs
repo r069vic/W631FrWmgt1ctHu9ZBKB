@@ -36,9 +36,17 @@ const STAGGER = +arg('stagger', 0), GAP = +arg('gap', 0);
 
 const DAY = 864e5, iso = (t) => new Date(t).toISOString().slice(0, 10);
 const tomorrow = iso(Date.now() + DAY);
+// 指定日期 for one destination (watch.json entries with "a", out / back = lists of days): the full-service round trip of that
+// airport also reads the stay lengths (nights) the watch needs that LENS.rt lacks, on the same page. Low-cost lrt already reads 3-7.
+// Dropped once every outbound day has passed. Like WATCH_LEN, these lengths get no refill page loads.
+const RWATCH = (() => { try { return JSON.parse(readFileSync(new URL('./watch.json', import.meta.url), 'utf8')).filter((w) => w.a && Array.isArray(w.out) && Array.isArray(w.back)); } catch { return []; } })();
+const nights = (o, b) => Math.round((Date.parse(b) - Date.parse(o)) / DAY);
+const extraLens = (a) => [...new Set(RWATCH.filter((w) => w.a === a && w.out.some((o) => o >= tomorrow))
+  .flatMap((w) => w.out.flatMap((o) => w.back.map((b) => nights(o, b)))))].filter((L) => L > 0 && L <= 14 && !LENS.rt.includes(L)).sort((x, y) => x - y);
 const jobs = [];
 for (const k of KINDS) for (const a of airportsOf(k)) {
-  if (baseOf(k) === 'rt') jobs.push({ k, a, lens: LENS[k] });
+  if (k === 'rt' && extraLens(a).length) jobs.push({ k, a, lens: [...LENS[k], ...extraLens(a)], extra: extraLens(a) });
+  else if (baseOf(k) === 'rt') jobs.push({ k, a, lens: LENS[k] });
   else if (k === 'same') for (const c of CENTERS) jobs.push({ k, a, lens: range(c), center: c });
   else for (const L of LENS[k]) jobs.push({ k, a, lens: [L] });
 }
@@ -171,10 +179,11 @@ for (const j of mine) {
   // up to 4 tries: Google answers a share of page loads with its error page
   await scanLens(j, out, 4);
   if (!j.center) {
-    const cnt = (L) => (out[L] || []).length, most = Math.max(0, ...j.lens.filter((L) => !(j.k === 'rt' && L === WATCH_LEN)).map(cnt));
+    const watchOnly = (L) => j.k === 'rt' && (L === WATCH_LEN || (j.extra || []).includes(L));
+    const cnt = (L) => (out[L] || []).length, most = Math.max(0, ...j.lens.filter((L) => !watchOnly(L)).map(cnt));
     const short = j.lens.filter((L) => {
       const prev = prevDays[`${j.k}|${j.a}|${L}`] || 0;
-      if (j.k === 'rt' && L === WATCH_LEN) return false; // watch length: no refill page loads
+      if (watchOnly(L)) return false; // watch lengths: no refill page loads
       return (j.lens.length > 1 && most >= REFILL_MIN_DAYS && cnt(L) < most / 2) || (prev >= PREV_MIN_DAYS && cnt(L) < prev / 2);
     });
     for (const L of short) {

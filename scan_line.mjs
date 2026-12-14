@@ -20,7 +20,8 @@ const BATCH = +arg('batch', 0), BATCHES = +arg('batches', ALL.length);
 const SHARD = +arg('shard', 0), SHARDS = +arg('shards', 1);
 const OUT = arg('out', `results/shard-${SHARD}.json`);
 const LENGTHS = arg('lengths', '95,185').split(',').map(Number);
-const WATCHES = (() => { try { return JSON.parse(readFileSync(new URL('./watch.json', import.meta.url), 'utf8')); } catch { return []; } })();
+// only the all-destination date watches; entries with "a" (one destination, several days) are read by scan_cal.mjs
+const WATCHES = (() => { try { return JSON.parse(readFileSync(new URL('./watch.json', import.meta.url), 'utf8')).filter((w) => !w.a && typeof w.out === 'string'); } catch { return []; } })();
 const HORIZON_DAYS = +arg('horizon', 328);
 const WAIT_S = +arg('wait', 60), MAX_WAITS = +arg('max-waits', 5), CONC = +arg('concurrency', 20);
 // --airlines ANY = no carrier filter; --stops N = max connections per leg (0 = nonstop only)
