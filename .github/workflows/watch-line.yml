@@ -1,0 +1,31 @@
+name: watch-line
+# 指定日期 (watch.json entries with "a"): full-service and low-cost round trips plus one-ways, nonstop, from LINE Travel
+# (scan_watch_line.mjs). Every 2 hours; then the Worker checks for new lows and sends one Telegram message.
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: watch-line
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OUTSTATION_URL: ${{ secrets.OUTSTATION_URL }}
+      OUTSTATION_TOKEN: ${{ secrets.OUTSTATION_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scan_watch_line.mjs --out out/watch-line.json
+      - name: Upload to travel-detector, then check for new lows
+        run: |
+          base="${OUTSTATION_URL%/out/ingest}/cal"
+          since=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+          curl -sS --fail-with-body -X POST "$base/watch-ingest" -H "Authorization: Bearer $OUTSTATION_TOKEN" -H "content-type: application/json" --data-binary @out/watch-line.json; echo
+          curl -sS --fail-with-body -X POST "$base/notify" -H "Authorization: Bearer $OUTSTATION_TOKEN" -H "content-type: application/json" -d "{\"since\":\"$since\"}"; echo
