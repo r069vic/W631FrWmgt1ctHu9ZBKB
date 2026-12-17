@@ -1,0 +1,20 @@
+name: probe-line
+# One-off: asks LINE Travel for a fixed-date round trip and prints what comes back (roundType, airline codes).
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        description: FROM TO OUT BACK
+        default: 'TPE NGO 2026-12-30 2027-01-03'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node probe_line.mjs ${{ inputs.args }}
