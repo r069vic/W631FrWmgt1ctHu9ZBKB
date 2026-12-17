@@ -139,6 +139,7 @@ async function scanLens(j, out, tries) {
       await dep.asElement().click();
       for (let i = 0; i < 15; i++) { await sleep(700); if ((await readCells(p)).length) break; }
       dbg(j.k, j.a, 'try', at, 'opened: cells', (await readCells(p)).length, 'label', JSON.stringify(await lenLabel(p)), 'first', await firstShown(p));
+      if (DEBUG && !(await readCells(p)).length) dbg(j.k, j.a, 'page text', JSON.stringify(await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700))));
       for (let li = 0; li < j.lens.length; li++) {
         const L = j.lens[li];
         if (li > 0) {
@@ -154,7 +155,7 @@ async function scanLens(j, out, tries) {
         dbg(j.k, j.a, 'len', L, 'label', JSON.stringify(await lenLabel(p)), 'days', Object.keys(map).length, 'first', await firstShown(p));
         if (DEBUG && !Object.keys(map).length) await p.screenshot({ path: `results/dbg-${j.k}-${j.a}-${L}-try${at}.png` }).catch(() => {});
       }
-    } catch (e) { dbg(j.k, j.a, 'try', at, 'error', String(e).slice(0, 120)); } finally { await p.close().catch(() => {}); }
+    } catch (e) { dbg(j.k, j.a, 'try', at, 'error', String(e).slice(0, 120)); if (DEBUG) dbg(j.k, j.a, 'url', p.url().slice(0, 160), 'text', JSON.stringify(await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700)).catch(() => ''))); } finally { await p.close().catch(() => {}); }
     if (!j.lens.some((L) => out[L])) await sleep(5000 * at);
   }
 }
