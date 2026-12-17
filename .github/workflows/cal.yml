@@ -20,6 +20,9 @@ on:
       airports:
         description: comma separated keys, empty = all
         default: ''
+      debug:
+        description: 1 = CAL_DEBUG (log + screenshots of empty calendars in the artifact)
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -49,6 +52,7 @@ jobs:
           node scan_cal.mjs --kinds "$kinds" --airports "${{ inputs.airports }}" --shard ${{ matrix.shard }} --shards 10 --stagger 300 --gap 20 --out results/cal-${{ matrix.shard }}.json
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          CAL_DEBUG: ${{ inputs.debug }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
